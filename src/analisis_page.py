@@ -1,48 +1,16 @@
 import io
 
-import altair as alt
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
+from bokeh.embed import file_html
+from bokeh.resources import CDN
 
-
-def grafico_matplotlib(data, paises):
-    fig, ax = plt.subplots(figsize=(10, 5))
-    for pais in paises:
-        df_pais = data[data["country"] == pais]
-        ax.plot(
-            df_pais["year"],
-            df_pais["lifeExp"],
-            marker="o",
-            markersize=4,
-            linewidth=2,
-            label=pais,
-        )
-    ax.set_title(
-        "Evolución de la Esperanza de Vida", fontsize=16, pad=20, fontweight="bold"
-    )
-    ax.set_xlabel("Año", fontsize=12)
-    ax.set_ylabel("Años de Vida", fontsize=12)
-    ax.grid(True, linestyle="--", alpha=0.6)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.legend(title="Países", frameon=False, loc="upper left")
-    return fig
-
-
-def grafico_altair(data, year):
-    chart = (
-        alt.Chart(data[data["year"] == year])
-        .mark_circle(size=60)
-        .encode(
-            x=alt.X("gdpPercap:Q", title="PIB per cápita"),
-            y=alt.Y("lifeExp:Q", title="Esperanza de vida"),
-            color="continent:N",
-            tooltip=["country", "continent", "lifeExp", "gdpPercap"],
-        )
-        .interactive()
-    )
-    return chart
+import grafico_altair
+import grafico_bokeh
+import grafico_matplotlib
+import grafico_plotly
 
 
 def cargar_datos():
@@ -74,7 +42,12 @@ def render():
     df.info(buf=buffer)
     st.text(buffer.getvalue())
 
-    st.subheader("Grafico (estatico)")
+    # --- Evolución de la esperanza de vida (misma pregunta, dos librerías) ---
+    st.subheader("Gráfico Matplotlib (evolución)")
+    st.caption(
+        "Pregunta: ¿Cómo ha cambiado la esperanza de vida a lo largo del tiempo "
+        "en los países que comparamos?"
+    )
     paises_disponibles = sorted(df["country"].unique())
     paises = st.multiselect(
         "Selecciona los países a comparar:",
@@ -83,18 +56,45 @@ def render():
     )
 
     if paises:
-        fig = grafico_matplotlib(df, paises)
+        fig = grafico_matplotlib.grafico_matplotlib(df, paises)
         st.pyplot(fig)
         plt.close(fig)
     else:
         st.warning("Selecciona al menos un país.")
 
-    st.subheader("Gráfico (interactivo)")
+    st.subheader("Gráfico Bokeh (evolución)")
+    st.caption(
+        "Pregunta: ¿Cómo ha cambiado la esperanza de vida a lo largo del tiempo "
+        "en los países que comparamos?"
+    )
+    if paises:
+        p = grafico_bokeh.grafico_bokeh(df, paises)
+        components.html(file_html(p, CDN, "Bokeh"), height=430)
+    else:
+        st.warning("Selecciona al menos un país.")
+
+    # --- PIB per cápita vs esperanza de vida (misma pregunta, dos librerías) ---
     years = sorted(df["year"].unique())
     year = st.select_slider("Selecciona el año", options=years, value=years[-1])
 
+    st.subheader("Gráfico Altair (interactivo)")
+    st.caption(
+        "Pregunta: ¿Los países con mayor PIB per cápita tienden a tener mayor "
+        "esperanza de vida en el año seleccionado?"
+    )
     if year:
-        chart = grafico_altair(df, year)
+        chart = grafico_altair.grafico_altair(df, year)
         st.altair_chart(chart, width="stretch")
     else:
-        st.warning("Selecciona al menos el ultimo año.")
+        st.warning("Selecciona al menos un año.")
+
+    st.subheader("Gráfico Plotly (interactivo)")
+    st.caption(
+        "Pregunta: ¿Los países con mayor PIB per cápita tienden a tener mayor "
+        "esperanza de vida en el año seleccionado?"
+    )
+    if year:
+        fig_plotly = grafico_plotly.grafico_plotly(df, year)
+        st.plotly_chart(fig_plotly, width="stretch")
+    else:
+        st.warning("Selecciona al menos un año.")
